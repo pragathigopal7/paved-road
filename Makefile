@@ -49,5 +49,8 @@ local-up: rules ## Run Kafka, the example consumer, OTel, Jaeger, Prometheus
 local-down: ## Stop the local stack
 	docker compose -f local/docker-compose.yml down -v
 
-clean:
-	rm -rf build .pytest_cache **/__pycache__
+clean: ## Remove build output and Python, pytest and ruff caches
+	rm -rf build
+	find . -path ./.git -prune -o -type d \
+	  \( -name __pycache__ -o -name .pytest_cache -o -name .ruff_cache \) -prune \
+	  -exec rm -rf {} +
