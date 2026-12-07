@@ -172,11 +172,24 @@ def rightsize_cmd(
     if bool(usage_file) == bool(prom_url):
         raise click.UsageError("pass exactly one of --usage or --prometheus")
     if usage_file:
-        usages = rightsize.load_usage_file(Path(usage_file).read_text(encoding="utf-8"))
+        try:
+            usages = rightsize.load_usage_file(Path(usage_file).read_text(encoding="utf-8"))
+        except rightsize.UsageDataError as exc:
+            raise click.ClickException(f"{usage_file}: {exc}") from exc
     else:
         if not (namespace and deployment):
             raise click.UsageError("--prometheus needs --namespace and --deployment")
-        usages = rightsize.PrometheusSource(prom_url).usage(namespace, deployment, window)
+        try:
+            usages = rightsize.PrometheusSource(prom_url).usage(namespace, deployment, window)
+        except OSError as exc:
+            reason = getattr(exc, "reason", None) or exc
+            raise click.ClickException(f"cannot reach Prometheus at {prom_url}: {reason}") from exc
+        except (RuntimeError, ValueError) as exc:
+            raise click.ClickException(str(exc)) from exc
+        if not usages:
+            raise click.ClickException(
+                f"Prometheus has no CPU usage for {namespace}/{deployment} over {window}"
+            )
     pricing = rightsize.Pricing(vcpu_hour, gb_hour)
     recs = [rightsize.recommend(u, pricing) for u in usages]
     if as_json:

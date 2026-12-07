@@ -122,3 +122,10 @@ def test_explain_rule_and_rightsize(workspace):
     usage = json.loads((ROOT / "examples" / "usage.json").read_text())["workloads"][:1]
     [rec] = payload(call(server, "rightsize_workloads", {"usage": usage}))
     assert rec["recommended"]["cpu_request"] == "230m"
+
+
+def test_rightsize_rejects_a_bad_record_by_name(workspace):
+    usage = [{"workload": "orders-consumer", "usage": {"cpu_p95": 0.2}}]
+    result = call(build_server(workspace), "rightsize_workloads", {"usage": usage})
+    assert result.is_error
+    assert "workload orders-consumer: missing field 'memory_max_bytes'" in result.content[0].text

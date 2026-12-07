@@ -1,8 +1,10 @@
 import json
+import urllib.error
 
 from click.testing import CliRunner
 
 from conftest import FIXTURES, ROOT
+from paved import rightsize
 from paved.cli import main
 
 
@@ -56,6 +58,33 @@ def test_rightsize_table():
     assert res.exit_code == 0, res.output
     assert "payments/orders-consumer:app" in res.output
     assert run("rightsize").exit_code != 0
+
+
+def test_rightsize_bad_usage_file_is_a_clean_error(tmp_path):
+    bad = tmp_path / "usage.json"
+    bad.write_text('{"workloads": [{"workload": "orders"}]}')
+    res = run("rightsize", "--usage", str(bad))
+    assert res.exit_code == 1
+    assert "workload orders: missing field 'usage'" in res.output
+    assert "Traceback" not in res.output
+
+
+def test_rightsize_prometheus_errors_are_clean(monkeypatch):
+    def unreachable(url):
+        raise urllib.error.URLError("connection refused")
+
+    args = ("rightsize", "--prometheus", "http://prom:9090", "--namespace", "payments")
+    monkeypatch.setattr(rightsize, "_http_fetch", unreachable)
+    res = run(*args, "--deployment", "orders-consumer")
+    assert res.exit_code == 1
+    assert "cannot reach Prometheus at http://prom:9090: connection refused" in res.output
+
+    monkeypatch.setattr(
+        rightsize, "_http_fetch", lambda url: {"status": "success", "data": {"result": []}}
+    )
+    res = run(*args, "--deployment", "orders-consumer")
+    assert res.exit_code == 1
+    assert "no CPU usage for payments/orders-consumer over 7d" in res.output
 
 
 def test_policy_list():

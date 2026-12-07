@@ -134,3 +134,18 @@ def test_prometheus_errors_surface():
 def test_usage_json_is_valid():
     doc = json.loads((ROOT / "examples/usage.json").read_text())
     assert doc["workloads"]
+
+
+@pytest.mark.parametrize(
+    "text,message",
+    [
+        ("{not json", "not valid JSON"),
+        ('{"items": []}', "list of workloads"),
+        ('[{"workload": "orders"}]', "workload orders: missing field 'usage'"),
+        ('[{"workload": "orders", "usage": {"cpu_p95": "fast"}}]', "workload orders:"),
+        ("[42]", "workload #0: expected an object"),
+    ],
+)
+def test_bad_usage_input_names_the_problem(text, message):
+    with pytest.raises(rs.UsageDataError, match=message):
+        rs.load_usage_file(text)

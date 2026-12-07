@@ -196,10 +196,35 @@ def recommend(
     )
 
 
+class UsageDataError(ValueError):
+    """Usage input that cannot be turned into Usage records."""
+
+
+def parse_usage_records(items: Any) -> list[Usage]:
+    """Build Usage records, naming the workload and field when one is malformed."""
+    if not isinstance(items, list):
+        raise UsageDataError('expected a list of workloads or {"workloads": [...]}')
+    out = []
+    for i, item in enumerate(items):
+        if not isinstance(item, dict):
+            raise UsageDataError(f"workload #{i}: expected an object, got {type(item).__name__}")
+        where = f"workload {item.get('workload', f'#{i}')!s}"
+        try:
+            out.append(Usage.from_dict(item))
+        except KeyError as exc:
+            raise UsageDataError(f"{where}: missing field {exc.args[0]!r}") from exc
+        except (TypeError, ValueError, AttributeError) as exc:
+            raise UsageDataError(f"{where}: {exc}") from exc
+    return out
+
+
 def load_usage_file(text: str) -> list[Usage]:
-    doc = json.loads(text)
-    items = doc["workloads"] if isinstance(doc, dict) else doc
-    return [Usage.from_dict(item) for item in items]
+    try:
+        doc = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise UsageDataError(f"usage file is not valid JSON: {exc}") from exc
+    items = doc.get("workloads") if isinstance(doc, dict) else doc
+    return parse_usage_records(items)
 
 
 def format_table(recs: list[Recommendation]) -> str:

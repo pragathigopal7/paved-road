@@ -112,9 +112,10 @@ def build_server(workspace: Path) -> MCPServer:
         cost before and after. Each record: workload, container, replicas, requests,
         limits, usage{cpu_p95, cpu_p99, memory_max_bytes}."""
         try:
-            return [rightsize.recommend(rightsize.Usage.from_dict(u)).to_dict() for u in usage]
-        except (KeyError, ValueError) as exc:
+            records = rightsize.parse_usage_records(usage)
+        except rightsize.UsageDataError as exc:
             raise ToolError(f"invalid usage record: {exc}") from exc
+        return [rightsize.recommend(u).to_dict() for u in records]
 
     @server.tool(annotations=READ_ONLY)
     def search_runbooks(query: str, limit: int = 3) -> list[dict[str, Any]]:
