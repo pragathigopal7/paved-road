@@ -53,6 +53,25 @@ def test_runbook_triage_and_search():
     assert run("runbook", "triage", "NoSuchAlert").exit_code != 0
 
 
+def test_runbook_triage_names_unfilled_placeholders():
+    res = run("runbook", "triage", "KafkaConsumerLagHigh", "--label", "namespace=payments")
+    assert res.exit_code == 0
+    assert "{{consumergroup}}" in res.stdout
+    assert "unfilled placeholders:" in res.stderr and "consumergroup" in res.stderr
+    assert "namespace" not in res.stderr.split("(")[0]
+
+
+def test_runbook_triage_suggests_close_runbooks():
+    res = run("runbook", "triage", "ConsumerLagWeird")
+    assert res.exit_code == 1
+    assert "closest: kafka-consumer-lag" in res.output
+
+
+def test_runbook_label_needs_a_key():
+    res = run("runbook", "show", "node-not-ready", "--label", "=ip-10-0-1-23")
+    assert res.exit_code == 2 and "expected key=value" in res.output
+
+
 def test_rightsize_table():
     res = run("rightsize", "--usage", str(ROOT / "examples" / "usage.json"))
     assert res.exit_code == 0, res.output

@@ -171,7 +171,8 @@ and is close to its memory limit. The tool says so instead of only chasing savin
 ### `paved runbook`: failure triage playbooks
 
 Eight runbooks in [`src/paved/runbooks`](src/paved/runbooks), each tied to the alerts it
-handles. `triage` fills the alert's labels into the commands:
+handles. `triage` fills the alert's labels into the commands, names any placeholder still
+missing on stderr, and suggests the closest runbooks for an alert nothing claims:
 
 ```console
 $ paved runbook triage KafkaConsumerLagHigh --label namespace=payments --label consumergroup=orders-consumer

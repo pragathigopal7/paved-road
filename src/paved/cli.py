@@ -230,7 +230,7 @@ def runbook_show(slug, labels) -> None:
     books = runbooks.load()
     if slug not in books:
         raise click.ClickException(f"no runbook {slug!r}; try `paved runbook list`")
-    click.echo(books[slug].render(_parse_labels(labels)))
+    _render(books[slug], _parse_labels(labels))
 
 
 @runbook_group.command("triage")
@@ -238,17 +238,29 @@ def runbook_show(slug, labels) -> None:
 @click.option("--label", "labels", multiple=True, help="Alert labels as key=value.")
 def runbook_triage(alert_name, labels) -> None:
     """Print the runbook for a firing alert with its labels filled in."""
-    book = runbooks.for_alert(runbooks.load(), alert_name)
+    books = runbooks.load()
+    book = runbooks.for_alert(books, alert_name)
     if book is None:
-        raise click.ClickException(f"no runbook handles alert {alert_name!r}")
-    click.echo(book.render(_parse_labels(labels)))
+        hits = runbooks.search(books, runbooks.split_camel(alert_name), 3)
+        hint = f"; closest: {', '.join(b.slug for b, _ in hits)}" if hits else ""
+        raise click.ClickException(f"no runbook handles alert {alert_name!r}{hint}")
+    _render(book, _parse_labels(labels))
+
+
+def _render(book: runbooks.Runbook, labels: dict[str, str]) -> None:
+    """Print the runbook, then name any placeholders the labels did not fill."""
+    click.echo(book.render(labels))
+    missing = sorted(book.placeholders() - set(labels))
+    if missing:
+        flags = " ".join(f"--label {name}=..." for name in missing)
+        click.echo(f"unfilled placeholders: {', '.join(missing)} (pass {flags})", err=True)
 
 
 def _parse_labels(pairs) -> dict[str, str]:
     out = {}
     for pair in pairs:
         key, sep, value = pair.partition("=")
-        if not sep:
+        if not sep or not key.strip():
             raise click.BadParameter(f"expected key=value, got {pair!r}", param_hint="--label")
         out[key.strip()] = value.strip()
     return out
