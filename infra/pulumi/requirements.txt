@@ -1,5 +1,5 @@
-pulumi>=3.276.0,<4
-pulumi-aws>=7.55.0,<8
-pulumi-kubernetes>=4.34.3,<5
-PyYAML>=6.0.3
+pulumi>=3.283.0,<4
+pulumi-aws>=7.58.0,<8
+pulumi-kubernetes>=4.35.2,<5
+PyYAML>=6.0.5
 pytest>=9.2.0
